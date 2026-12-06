@@ -424,3 +424,342 @@ function updateClinicalDashboard() {
     renderRiskDistribution(data);
     renderDiagnosisDeaths(data);
 }
+
+// ==================================================
+// PAGE 3 - HOSPITAL PERFORMANCE & COST BENCHMARKING
+// Synthetic demonstration data only
+// ==================================================
+
+const hospitalProfiles = [
+    { name: "Demo Hospital A", share: 0.24, factor: 1.25 },
+    { name: "Demo Hospital B", share: 0.20, factor: 1.15 },
+    { name: "Demo Hospital C", share: 0.17, factor: 1.08 },
+    { name: "Demo Hospital D", share: 0.14, factor: 0.95 },
+    { name: "Demo Hospital E", share: 0.10, factor: 0.88 },
+    { name: "Demo Hospital F", share: 0.07, factor: 0.80 },
+    { name: "Demo Hospital G", share: 0.05, factor: 0.75 },
+    { name: "Demo Hospital H", share: 0.03, factor: 0.70 }
+];
+
+// Generate synthetic hospital-level data
+
+const hospitalDemo = demoData.flatMap(row => {
+
+    const normalization = hospitalProfiles.reduce(
+        (sum, h) => sum + h.share * h.factor, 0
+    );
+
+    return hospitalProfiles.map(h => {
+
+        const discharges = Math.round(
+            row.discharges * h.share
+        );
+
+        const costs =
+            row.costs * h.share * h.factor / normalization;
+
+        return {
+            year: row.year,
+            hospital: h.name,
+            discharges: discharges,
+            costs: costs
+        };
+    });
+});
+
+// Fixed historical cohort benchmark
+
+const hospitalBenchmark =
+    hospitalDemo.reduce((sum, row) => sum + row.costs, 0) /
+    hospitalDemo.reduce((sum, row) => sum + row.discharges, 0);
+
+// Apply year filter
+
+function getHospitalData() {
+
+    const year = document.getElementById("yearFilter").value;
+
+    return year === "All"
+        ? hospitalDemo
+        : hospitalDemo.filter(row => row.year === Number(year));
+}
+
+// Aggregate hospital records
+
+function aggregateHospitals(data) {
+
+    const grouped = {};
+
+    data.forEach(row => {
+
+        if (!grouped[row.hospital]) {
+            grouped[row.hospital] = {
+                hospital: row.hospital,
+                discharges: 0,
+                costs: 0
+            };
+        }
+
+        grouped[row.hospital].discharges += row.discharges;
+        grouped[row.hospital].costs += row.costs;
+    });
+
+    return Object.values(grouped).map(row => {
+
+        const averageCost = row.costs / row.discharges;
+        const costGap = averageCost - hospitalBenchmark;
+
+        return {
+            ...row,
+            averageCost,
+            costGap,
+            excessCost: Math.max(0, costGap) * row.discharges
+        };
+    });
+}
+
+// Calculate benchmarking KPIs
+
+function calculateHospitalKPIs(data) {
+
+    const hospitals = aggregateHospitals(data);
+
+    const discharges = data.reduce(
+        (sum, row) => sum + row.discharges, 0
+    );
+
+    const costs = data.reduce(
+        (sum, row) => sum + row.costs, 0
+    );
+
+    const above = hospitals.filter(
+        h => h.costGap > 0
+    ).length;
+
+    const below = hospitals.length - above;
+
+    const excess = hospitals.reduce(
+        (sum, h) => sum + h.excessCost, 0
+    );
+
+    return {
+        totalHospitals: hospitals.length,
+        averageCost: discharges ? costs / discharges : 0,
+        benchmark: hospitalBenchmark,
+        aboveRate: hospitals.length ? above / hospitals.length : 0,
+        belowRate: hospitals.length ? below / hospitals.length : 0,
+        excessCost: excess
+    };
+}
+
+// Render six benchmarking KPI cards
+
+function renderHospitalKPIs(data) {
+
+    const kpi = calculateHospitalKPIs(data);
+
+    const metrics = [
+        ["Total Hospitals", formatNumber(kpi.totalHospitals)],
+        ["Average Cost per Discharge", formatCurrency(kpi.averageCost)],
+        ["Cohort Benchmark", formatCurrency(kpi.benchmark)],
+        ["Hospitals Above Benchmark", formatPercent(kpi.aboveRate)],
+        ["Hospitals At or Below Benchmark", formatPercent(kpi.belowRate)],
+        ["Excess Cost vs Benchmark", formatCurrency(kpi.excessCost)]
+    ];
+
+    document.getElementById("cards").innerHTML =
+        metrics.map(([label, value]) => `
+            <div class="card">
+                <p>${label}</p>
+                <h2>${value}</h2>
+                <small>Synthetic demonstration data</small>
+            </div>
+        `).join("");
+}
+
+// Chart 1 - Annual cost versus benchmark
+
+function renderBenchmarkTrend(data) {
+
+    const years = [...new Set(
+        data.map(row => row.year)
+    )].sort();
+
+    const averages = years.map(year => {
+
+        const rows = data.filter(
+            row => row.year === year
+        );
+
+        const costs = rows.reduce(
+            (sum, row) => sum + row.costs, 0
+        );
+
+        const discharges = rows.reduce(
+            (sum, row) => sum + row.discharges, 0
+        );
+
+        return costs / discharges;
+    });
+
+    Plotly.react("dischargeChart", [
+        {
+            x: years.map(String),
+            y: averages,
+            type: "scatter",
+            mode: "lines+markers",
+            name: "Average Cost",
+            line: { color: "#B43A40", width: 3 },
+            marker: { size: 9 }
+        },
+        {
+            x: years.map(String),
+            y: years.map(() => hospitalBenchmark),
+            type: "scatter",
+            mode: "lines+markers",
+            name: "Fixed Benchmark",
+            line: {
+                color: "#008F78",
+                dash: "dash",
+                width: 3
+            }
+        }
+    ], {
+        ...chartLayout,
+        title: "Annual Cost vs Benchmark (Demo)",
+        xaxis: { type: "category" },
+        yaxis: { tickprefix: "$", tickformat: "," },
+        legend: { orientation: "h", y: -0.2 }
+    }, chartConfig);
+}
+
+// Chart 2 - Cost versus discharge volume
+
+function renderHospitalScatter(data) {
+
+    const hospitals = aggregateHospitals(data);
+
+    Plotly.react("financialChart", [{
+        x: hospitals.map(h => h.discharges),
+        y: hospitals.map(h => h.averageCost),
+        text: hospitals.map(h => h.hospital),
+        type: "scatter",
+        mode: "markers",
+        marker: {
+            size: 15,
+            color: hospitals.map(h =>
+                h.costGap > 0 ? "#B43A40" : "#008F78"
+            )
+        },
+        hovertemplate:
+            "%{text}<br>Discharges: %{x:,}" +
+            "<br>Average Cost: $%{y:,.2f}<extra></extra>"
+    }], {
+        ...chartLayout,
+        title: "Cost vs Discharge Volume (Demo)",
+        xaxis: { title: "Discharges", tickformat: "," },
+        yaxis: { title: "Average Cost", tickprefix: "$" },
+        shapes: [{
+            type: "line",
+            xref: "paper",
+            x0: 0,
+            x1: 1,
+            y0: hospitalBenchmark,
+            y1: hospitalBenchmark,
+            line: {
+                color: "#008F78",
+                dash: "dash",
+                width: 2
+            }
+        }]
+    }, chartConfig);
+}
+
+// Chart 3 - Top five positive cost gaps
+
+function renderTopHospitalGaps(data) {
+
+    const hospitals = aggregateHospitals(data)
+        .filter(h => h.costGap > 0)
+        .sort((a, b) => b.costGap - a.costGap)
+        .slice(0, 5);
+
+    Plotly.react("costChart", [{
+        x: hospitals.map(h => h.costGap),
+        y: hospitals.map(h => h.hospital),
+        type: "bar",
+        orientation: "h",
+        marker: { color: "#B43A40" },
+        hovertemplate:
+            "%{y}<br>Cost Gap: $%{x:,.2f}<extra></extra>"
+    }], {
+        ...chartLayout,
+        title: "Top 5 Hospitals Above Benchmark (Demo)",
+        margin: { t: 65, r: 30, b: 60, l: 150 },
+        yaxis: { autorange: "reversed" },
+        xaxis: {
+            title: "Cost Gap per Discharge",
+            tickprefix: "$",
+            rangemode: "tozero"
+        },
+        annotations: hospitals.length ? [] : [{
+            text: "No hospitals above benchmark",
+            xref: "paper",
+            yref: "paper",
+            x: 0.5,
+            y: 0.5,
+            showarrow: false
+        }]
+    }, chartConfig);
+}
+
+// Chart 4 - Hospital benchmark distribution
+
+function renderBenchmarkDistribution(data) {
+
+    const hospitals = aggregateHospitals(data);
+
+    const above = hospitals.filter(
+        h => h.costGap > 0
+    ).length;
+
+    const below = hospitals.length - above;
+
+    Plotly.react("losChart", [{
+        labels: [
+            "Above Benchmark",
+            "At or Below Benchmark"
+        ],
+        values: [above, below],
+        type: "pie",
+        hole: 0.55,
+        sort: false,
+        marker: {
+            colors: ["#B43A40", "#008F78"]
+        },
+        textinfo: "percent+value",
+        hovertemplate:
+            "%{label}<br>%{value} hospitals<extra></extra>"
+    }], {
+        ...chartLayout,
+        title: "Hospital Benchmark Distribution (Demo)",
+        margin: { t: 60, r: 25, b: 40, l: 25 },
+        legend: { orientation: "h" }
+    }, chartConfig);
+}
+
+// Master Page 3 refresh
+
+function updateHospitalDashboard() {
+
+    const data = getHospitalData();
+
+    renderHospitalKPIs(data);
+    renderBenchmarkTrend(data);
+    renderHospitalScatter(data);
+    renderTopHospitalGaps(data);
+    renderBenchmarkDistribution(data);
+}
+
+
+
