@@ -208,3 +208,219 @@ function updateDashboard() {
     renderCostChart(data);
     renderLOSChart(data);
 }
+
+
+
+// ==================================================
+// PAGE 2 - SEVERITY & OUTCOMES
+// Synthetic demonstration data only
+// ==================================================
+
+const clinicalDemo = [
+    { year: 2019, discharges: 22000, deaths: 440, severity: [8000, 7000, 5000, 2000], risk: [12000, 5000, 3500, 1500] },
+    { year: 2020, discharges: 19000, deaths: 570, severity: [6000, 6000, 4500, 2500], risk: [9000, 5000, 3000, 2000] },
+    { year: 2021, discharges: 20500, deaths: 533, severity: [6500, 6500, 5000, 2500], risk: [10000, 5000, 3500, 2000] },
+    { year: 2022, discharges: 21500, deaths: 516, severity: [7500, 7000, 4500, 2500], risk: [11000, 5500, 3500, 1500] },
+    { year: 2023, discharges: 22500, deaths: 495, severity: [8000, 7500, 4500, 2500], risk: [12000, 5500, 3500, 1500] },
+    { year: 2024, discharges: 21000, deaths: 420, severity: [7500, 7000, 4500, 2000], risk: [11000, 5000, 3500, 1500] }
+];
+
+const clinicalLevels = [
+    "Minor", "Moderate", "Major", "Extreme"
+];
+
+const clinicalColors = [
+    "#008F78", "#E4B45E", "#E67E22", "#800020"
+];
+
+function getClinicalData() {
+    const year = document.getElementById("yearFilter").value;
+
+    return year === "All"
+        ? clinicalDemo
+        : clinicalDemo.filter(row => row.year === Number(year));
+}
+
+function calculateClinicalKPIs(data) {
+
+    const discharges = data.reduce(
+        (sum, row) => sum + row.discharges, 0
+    );
+
+    const deaths = data.reduce(
+        (sum, row) => sum + row.deaths, 0
+    );
+
+    const highSeverity = data.reduce(
+        (sum, row) => sum + row.severity[2] + row.severity[3], 0
+    );
+
+    const highRisk = data.reduce(
+        (sum, row) => sum + row.risk[2] + row.risk[3], 0
+    );
+
+    return {
+        discharges,
+        deaths,
+        mortalityRate: discharges ? deaths / discharges : 0,
+        highSeverityRate: discharges ? highSeverity / discharges : 0,
+        highRiskRate: discharges ? highRisk / discharges : 0
+    };
+}
+
+function formatPercent(value) {
+    return (value * 100).toFixed(2) + "%";
+}
+
+function renderClinicalKPIs(data) {
+
+    const kpi = calculateClinicalKPIs(data);
+
+    const metrics = [
+        ["Total Discharges", formatNumber(kpi.discharges)],
+        ["Mortality Rate", formatPercent(kpi.mortalityRate)],
+        ["High Severity Rate", formatPercent(kpi.highSeverityRate)],
+        ["High Mortality Risk Rate", formatPercent(kpi.highRiskRate)],
+        ["Total Deaths", formatNumber(kpi.deaths)]
+    ];
+
+    document.getElementById("cards").innerHTML =
+        metrics.map(([label, value]) => `
+            <div class="card">
+                <p>${label}</p>
+                <h2>${value}</h2>
+                <small>Synthetic demonstration data</small>
+            </div>
+        `).join("");
+}
+
+// Annual mortality rate
+
+function renderMortalityTrend(data) {
+
+    Plotly.react("dischargeChart", [{
+        x: data.map(row => String(row.year)),
+        y: data.map(row => row.deaths / row.discharges),
+        type: "scatter",
+        mode: "lines+markers",
+        line: {
+            color: "#B43A40",
+            width: 3
+        },
+        marker: { size: 9 },
+        hovertemplate: "%{x}<br>%{y:.2%}<extra></extra>"
+    }], {
+        ...chartLayout,
+        title: "Annual Mortality Rate (Demo)",
+        xaxis: { type: "category" },
+        yaxis: {
+            tickformat: ".1%",
+            rangemode: "tozero"
+        }
+    }, chartConfig);
+}
+
+// Clinical severity distribution
+
+function renderSeverityDistribution(data) {
+
+    const values = clinicalLevels.map((level, i) =>
+        data.reduce((sum, row) => sum + row.severity[i], 0)
+    );
+
+    Plotly.react("financialChart", [{
+        labels: clinicalLevels,
+        values: values,
+        type: "pie",
+        hole: 0.55,
+        sort: false,
+        marker: { colors: clinicalColors },
+        textinfo: "percent",
+        hovertemplate: "%{label}<br>%{value:,}<br>%{percent}<extra></extra>"
+    }], {
+        ...chartLayout,
+        title: "Severity Distribution (Demo)",
+        margin: { t: 60, b: 40, l: 25, r: 25 },
+        legend: { orientation: "h" }
+    }, chartConfig);
+}
+
+// Mortality risk distribution
+
+function renderRiskDistribution(data) {
+
+    const values = clinicalLevels.map((level, i) =>
+        data.reduce((sum, row) => sum + row.risk[i], 0)
+    );
+
+    Plotly.react("costChart", [{
+        labels: clinicalLevels,
+        values: values,
+        type: "pie",
+        hole: 0.55,
+        sort: false,
+        marker: { colors: clinicalColors },
+        textinfo: "percent",
+        hovertemplate: "%{label}<br>%{value:,}<br>%{percent}<extra></extra>"
+    }], {
+        ...chartLayout,
+        title: "Mortality Risk Distribution (Demo)",
+        margin: { t: 60, b: 40, l: 25, r: 25 },
+        legend: { orientation: "h" }
+    }, chartConfig);
+}
+
+// Top five synthetic diagnostic groups
+// Illustrative allocation of synthetic deaths
+
+function renderDiagnosisDeaths(data) {
+
+    const deaths = data.reduce(
+        (sum, row) => sum + row.deaths, 0
+    );
+
+    const diagnoses = [
+        "Sepsis",
+        "Heart Failure",
+        "Respiratory Failure",
+        "Pneumonia",
+        "Stroke"
+    ];
+
+    const weights = [0.28, 0.21, 0.17, 0.12, 0.08];
+
+    const counts = weights.map(
+        weight => Math.round(deaths * weight)
+    );
+
+    Plotly.react("losChart", [{
+        x: counts,
+        y: diagnoses,
+        type: "bar",
+        orientation: "h",
+        marker: { color: "#B43A40" },
+        hovertemplate: "%{y}<br>%{x:,} synthetic deaths<extra></extra>"
+    }], {
+        ...chartLayout,
+        title: "Top 5 Diagnostic Groups (Demo)",
+        margin: { t: 65, r: 25, b: 50, l: 150 },
+        yaxis: { autorange: "reversed" },
+        xaxis: {
+            title: "Synthetic Deaths",
+            rangemode: "tozero"
+        }
+    }, chartConfig);
+}
+
+// Master Page 2 refresh
+
+function updateClinicalDashboard() {
+
+    const data = getClinicalData();
+
+    renderClinicalKPIs(data);
+    renderMortalityTrend(data);
+    renderSeverityDistribution(data);
+    renderRiskDistribution(data);
+    renderDiagnosisDeaths(data);
+}
