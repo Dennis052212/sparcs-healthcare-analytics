@@ -306,7 +306,7 @@ function showPage(index) {
         }
     );
 
-    const isInteractive = index === 0 || index === 1;
+  const isInteractive = index === 0 || index === 1 || index === 2;
 
     document.getElementById("filters").hidden = !isInteractive;
     document.getElementById("charts").hidden = !isInteractive;
@@ -328,6 +328,7 @@ function showPage(index) {
     }
 }
 
+
 function refreshActivePage() {
 
     if (typeof Plotly === "undefined") {
@@ -342,6 +343,10 @@ function refreshActivePage() {
 
     if (activePage === 1) {
         updateClinicalDashboard();
+    }
+
+    if (activePage === 2) {
+        updateHospitalDashboard();
     }
 }
 
