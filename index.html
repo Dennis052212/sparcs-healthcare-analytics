@@ -197,7 +197,7 @@
             <strong>Discharge Year:</strong>
         </label>
 
-        <select id="yearFilter" onchange="updateDashboard()">
+       <select id="yearFilter" onchange="refreshActivePage()">
             <option value="All">All Years</option>
             <option value="2019">2019</option>
             <option value="2020">2020</option>
@@ -286,7 +286,11 @@ const pages = [
     }
 ];
 
+let activePage = 0;
+
 function showPage(index) {
+
+    activePage = index;
 
     const page = pages[index];
 
@@ -302,24 +306,14 @@ function showPage(index) {
         }
     );
 
-    const isOverview = index === 0;
+    const isInteractive = index === 0 || index === 1;
 
-    document.getElementById("filters").hidden = !isOverview;
-    document.getElementById("charts").hidden = !isOverview;
+    document.getElementById("filters").hidden = !isInteractive;
+    document.getElementById("charts").hidden = !isInteractive;
 
-    if (isOverview) {
+    if (isInteractive) {
 
-        if (typeof Plotly !== "undefined" &&
-            typeof updateDashboard === "function") {
-
-            updateDashboard();
-
-        } else {
-
-            document.getElementById("cards").textContent =
-                "Dashboard engine could not load. Refresh the page.";
-
-        }
+        refreshActivePage();
 
     } else {
 
@@ -331,14 +325,29 @@ function showPage(index) {
                     <small>Pending integration</small>
                 </div>
             `).join("");
+    }
+}
 
+function refreshActivePage() {
+
+    if (typeof Plotly === "undefined") {
+        document.getElementById("cards").textContent =
+            "Chart engine could not load.";
+        return;
     }
 
+    if (activePage === 0) {
+        updateDashboard();
+    }
+
+    if (activePage === 1) {
+        updateClinicalDashboard();
+    }
 }
 
 function resetFilters() {
     document.getElementById("yearFilter").value = "All";
-    updateDashboard();
+    refreshActivePage();
 }
 
 showPage(0);
