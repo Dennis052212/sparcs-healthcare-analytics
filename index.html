@@ -5,65 +5,150 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SPARCS Healthcare Analytics</title>
+
+    <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+
     <style>
         * { box-sizing: border-box; }
+
         body {
             margin: 0;
             font-family: Arial, sans-serif;
             background: #f4f5f7;
             color: #253047;
         }
+
         header {
             background: #800020;
             color: white;
-            padding: 25px;
+            padding: 18px;
             text-align: center;
         }
+
+        header h1 { margin: 8px 0; }
+
         nav {
             display: flex;
             flex-wrap: wrap;
             justify-content: center;
             background: #600018;
         }
+
         nav button {
             background: transparent;
             color: white;
             border: none;
-            padding: 16px;
+            padding: 16px 20px;
             cursor: pointer;
             font-size: 15px;
         }
-        nav button:hover, nav button.active {
+
+        nav button:hover,
+        nav button.active {
             background: #B43A40;
         }
-        main { padding: 25px; }
+
+        main {
+            max-width: 1800px;
+            margin: auto;
+            padding: 20px;
+        }
+
+        .notice {
+            background: #fff4dc;
+            border-left: 4px solid #d69e2e;
+            padding: 14px;
+            border-radius: 6px;
+            margin-bottom: 18px;
+        }
+
+        .filters {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+            padding: 15px;
+            background: white;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        select, .reset {
+            padding: 9px 18px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+
+        .reset {
+            background: #800020;
+            color: white;
+            cursor: pointer;
+        }
+
         .cards {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-            gap: 18px;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
         }
+
         .card {
             background: white;
-            padding: 24px;
+            padding: 20px;
             border-radius: 8px;
             border-top: 4px solid #800020;
             box-shadow: 0 2px 8px #00000012;
         }
-        .card h2 { color: #800020; }
-        .notice {
-            background: #fff4dc;
-            padding: 14px;
-            border-radius: 6px;
-            margin-bottom: 20px;
+
+        .card h2 {
+            color: #800020;
+            font-size: 30px;
+            margin: 15px 0;
         }
+
+        .card small {
+            color: #666;
+        }
+
+        .charts {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 18px;
+        }
+
+        .chart {
+            background: white;
+            border-radius: 8px;
+            padding: 8px;
+            min-width: 0;
+            box-shadow: 0 2px 8px #00000012;
+        }
+
+        [hidden] {
+            display: none !important;
+        }
+
         footer {
             background: #800020;
             color: white;
             padding: 18px;
             text-align: center;
+            font-size: 14px;
+        }
+
+        @media (max-width: 800px) {
+            .charts {
+                grid-template-columns: 1fr;
+            }
+
+            header h1 {
+                font-size: 24px;
+            }
         }
     </style>
 </head>
+
 <body>
 
 <header>
@@ -76,29 +161,72 @@
     <button class="active" onclick="showPage(0)">
         Executive Overview
     </button>
+
     <button onclick="showPage(1)">
         Severity &amp; Outcomes
     </button>
+
     <button onclick="showPage(2)">
         Hospital Performance
     </button>
+
     <button onclick="showPage(3)">
         Predictive Analytics
     </button>
+
     <button onclick="showPage(4)">
         Data Governance
     </button>
 </nav>
 
 <main>
-    <div class="notice">
-        Portfolio under development. Analytical results
-        are pending public-release validation.
+
+    <div class="notice" id="notice">
+        DEVELOPMENT PROTOTYPE — All displayed numerical
+        values and charts use synthetic demonstration data,
+        not actual SPARCS results.
+        Public-release validation is pending.
     </div>
 
     <h2 id="page-title">Executive Overview</h2>
     <p id="page-description"></p>
+
+    <div class="filters" id="filters">
+
+        <label for="yearFilter">
+            <strong>Discharge Year:</strong>
+        </label>
+
+        <select id="yearFilter" onchange="updateDashboard()">
+            <option value="All">All Years</option>
+            <option value="2019">2019</option>
+            <option value="2020">2020</option>
+            <option value="2021">2021</option>
+            <option value="2022">2022</option>
+            <option value="2023">2023</option>
+            <option value="2024">2024</option>
+        </select>
+
+        <button class="reset" onclick="resetFilters()">
+            Reset Filters
+        </button>
+
+    </div>
+
     <div class="cards" id="cards"></div>
+
+    <div class="charts" id="charts">
+
+        <div class="chart" id="dischargeChart"></div>
+
+        <div class="chart" id="financialChart"></div>
+
+        <div class="chart" id="costChart"></div>
+
+        <div class="chart" id="losChart"></div>
+
+    </div>
+
 </main>
 
 <footer>
@@ -107,62 +235,116 @@
     SQL · Power BI · JavaScript · GitHub
 </footer>
 
+<script src="dashboard.js"></script>
+
 <script>
+
 const pages = [
     {
         title: "Executive Overview",
-        description: "Healthcare utilization and financial trends.",
-        metrics: ["Total Discharges", "Total Charges",
-                  "Total Costs", "Average Length of Stay"]
+        description: "Healthcare utilization, financial trends and hospital activity."
     },
     {
         title: "Severity & Outcomes",
         description: "Clinical severity, mortality and patient outcomes.",
-        metrics: ["Mortality Rate", "High Severity Rate",
-                  "High Mortality Risk Rate", "Total Deaths"]
+        metrics: [
+            "Mortality Rate",
+            "High Severity Rate",
+            "High Mortality Risk Rate",
+            "Total Deaths"
+        ]
     },
     {
         title: "Hospital Performance & Cost Benchmarking",
         description: "Hospital efficiency and comparative cost analysis.",
-        metrics: ["Average Cost per Discharge", "Cohort Benchmark",
-                  "Hospitals Above Benchmark", "Excess Cost"]
+        metrics: [
+            "Average Cost per Discharge",
+            "Cohort Benchmark",
+            "Hospitals Above Benchmark",
+            "Excess Cost"
+        ]
     },
     {
         title: "Predictive Analytics & Machine Learning",
-        description: "Forecasting healthcare demand, costs and outcomes.",
-        metrics: ["Forecast Discharges", "Predicted Cost",
-                  "Predicted LOS", "Model Accuracy"]
+        description: "Healthcare forecasting and predictive modeling — planned.",
+        metrics: [
+            "Forecast Discharges",
+            "Predicted Cost",
+            "Predicted LOS",
+            "Model Accuracy"
+        ]
     },
     {
         title: "Data Governance",
         description: "Data quality, reconciliation and disclosure controls.",
-        metrics: ["Data Quality", "Reconciliation",
-                  "Disclosure Controls", "Release Status"]
+        metrics: [
+            "Data Quality",
+            "Reconciliation",
+            "Disclosure Controls",
+            "Release Status"
+        ]
     }
 ];
 
 function showPage(index) {
+
     const page = pages[index];
-    document.getElementById("page-title").textContent = page.title;
+
+    document.getElementById("page-title").textContent =
+        page.title;
+
     document.getElementById("page-description").textContent =
         page.description;
 
-    document.getElementById("cards").innerHTML =
-        page.metrics.map(metric => `
-            <div class="card">
-                <p>${metric}</p>
-                <h2>—</h2>
-                <small>Pending integration</small>
-            </div>
-        `).join("");
+    document.querySelectorAll("nav button").forEach(
+        (button, i) => {
+            button.classList.toggle("active", i === index);
+        }
+    );
 
-    document.querySelectorAll("nav button").forEach((button, i) => {
-        button.classList.toggle("active", i === index);
-    });
+    const isOverview = index === 0;
+
+    document.getElementById("filters").hidden = !isOverview;
+    document.getElementById("charts").hidden = !isOverview;
+
+    if (isOverview) {
+
+        if (typeof Plotly !== "undefined" &&
+            typeof updateDashboard === "function") {
+
+            updateDashboard();
+
+        } else {
+
+            document.getElementById("cards").textContent =
+                "Dashboard engine could not load. Refresh the page.";
+
+        }
+
+    } else {
+
+        document.getElementById("cards").innerHTML =
+            page.metrics.map(metric => `
+                <div class="card">
+                    <p>${metric}</p>
+                    <h2>—</h2>
+                    <small>Pending integration</small>
+                </div>
+            `).join("");
+
+    }
+
+}
+
+function resetFilters() {
+    document.getElementById("yearFilter").value = "All";
+    updateDashboard();
 }
 
 showPage(0);
+
 </script>
 
 </body>
 </html>
+
